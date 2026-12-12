@@ -1,0 +1,24 @@
+﻿# Chi dua CODE len GitHub. Video, voice, meme, anh Masha, zip, cache KHONG dua len.
+*
+!*/
+!.gitignore
+!intro/*.py
+!intro/*.mjs
+!intro/*.ps1
+!intro/*.json
+!Ruby_work/scripts/*
+!body_v4/*.py
+node_modules/
+tmp*/
+out*/
+raw video/
+meme/
+voice*/
+masha/
+video reference/
+*.mp4
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.zip

@@ -1,0 +1,452 @@
+# Dung BODY Ruby Says v4 (doan dan + than + ket, ~9 phut)
+# chay:  python3 -I scripts/build_body.py [--dry] [--light]
+#   --dry   : chi tinh tong thoi luong + vi tri voice (khong render)
+#   --light : sau khi render, xuat them ban nhe 540p
+# Voice: voice/body_v4/Bxx.wav|mp3 (take da chon); cau reuse lay voice_hook/Lxx.wav; thieu thi dung giong tam macOS 'say' (GIONG TAM)
+import subprocess, os, json, time, sys, re, glob
+
+W = os.path.expanduser("~/Downloads/Ruby_work")
+DL = os.path.expanduser("~/Downloads")
+SRC = {"A": f"{DL}/2026-12-07 21-00-40.mp4", "C": f"{DL}/2026-12-07 21-20-37.mp4", "D": f"{DL}/2026-12-07 21-58-00.mp4"}
+MEME = f"{W}/meme/meme"
+MI = f"{W}/sfx_mi"
+MASHA = f"{W}/assets/masha_crop"
+TXT = f"{W}/assets/text"
+VDIR = f"{W}/voice/body_v4"
+HOOKV = f"{W}/voice_hook"
+TMP = f"{W}/out_body/tmp"
+OUT = f"{W}/out_body/Ruby_Body_v4_preview.mp4"
+OUT_L = f"{W}/out_body/Ruby_Body_v4_preview_nhe.mp4"
+FPS = 30
+DRY = "--dry" in sys.argv
+os.makedirs(TMP, exist_ok=True)
+
+def run(cmd, inp=None):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        print(" ".join(cmd)[:3000]); print(r.stderr[-3000:]); sys.exit(1)
+    return r
+
+def dur(f):
+    return float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).stdout.strip())
+
+LINES = {x["id"]: x for x in json.load(open(f"{VDIR}/lines.json"))}
+
+def voice_file(lid):
+    x = LINES[lid]
+    if x["src"] != "MOI":
+        for ext in ("wav", "mp3"):
+            p = f"{HOOKV}/{x['src']}.{ext}"
+            if os.path.exists(p): return p, False
+    for ext in ("wav", "mp3"):
+        p = f"{VDIR}/{lid}.{ext}"
+        if os.path.exists(p): return p, False
+    p = f"{TMP}/say_{lid}.aiff"
+    if not os.path.exists(p):
+        txt = re.sub(r"\[[a-z]+\]\s*", "", x["text"])
+        run(["say", "-v", "Samantha", "-r", "185", "-o", p, txt])
+    return p, True
+
+# ---------------- EDL ----------------
+# moi canh: nguon, giay bat dau, do dai NGUON, toc do, zoom (tu, den) tu tam, rung, sticker, hieu ung, grain,
+#           thoai (id), lech voice trong canh, keo dai canh cho du voice, sfx [(lech, file, vol, max)], meme, chu
+SH = []
+def S(src, ss, ln, spd=1.0, z=(1.0, 1.12), sh=0, st=None, fx="", gr=False, line=None, vo=0.3, ext=True,
+      sfx=(), meme=None, txt=None, crop=None, game=0.8, mood=None, note=""):
+    SH.append(dict(src=src, ss=ss, ln=ln, spd=spd, z=z, sh=sh, st=st, fx=fx, gr=gr, line=line, vo=vo, ext=ext,
+                   sfx=list(sfx), meme=meme, txt=txt, crop=crop, game=game, mood=mood, note=note))
+def ST(src, ss, d=0.3, st=None):   # TV re (nhieu tuyet) ngan
+    S(src, ss, d, z=(1.05, 1.05), st=st, fx="static", game=0, sfx=[(0, f"{MI}/tv-static-01_JiDpu1n.mp3", 0.55, d + 0.1)])
+def BR(d=0.45):   # chuyen canh vach mau TV
+    S("D", 0, d, z=(1.0, 1.0), fx="bars", game=0, sfx=[(0, f"{MI}/tv-static-01_JiDpu1n.mp3", 0.6, d + 0.1), (0.02, f"{MI}/glitch-transition.mp3", 0.45, d)])
+WH = f"{MI}/transition-whoosh.mp3"; FW = f"{MI}/fast-whoosh.mp3"; POP = f"{MEME}/sfx/sfx_pop.mp3"; DING = f"{MEME}/sfx/ding.mp3"
+BUZ = f"{MEME}/sfx/sfx_wrong_buzzer.mp3"; HB = f"{MI}/horror-heartbeats.mp3"; BASS = f"{MI}/bass-impact.mp3"
+RUN = f"{MEME}/sfx/sfx_cartoon_running.mp3"; TICK = f"{MEME}/sfx/sfx_tick_tock.mp3"; BOOM = f"{MI}/dramatic-boomer.mp3"
+GHOST = f"{MI}/ghostly-sound.mp3"; STEP = f"{MI}/footsteps.mp3"; SW = f"{MI}/168860__orginaljun__light-switch-01.mp3"
+
+# --- 2. DOAN DAN ---
+S("D", 0.5, 7.0, z=(1.0, 1.15), st="Men mo", gr=True, line="B01", vo=3.2, mood="SO", sfx=[(0, WH, 0.4, 0.8)])
+S("D", 9.0, 10.5, z=(1.05, 1.2), st="Cuoi lon", gr=True, line="O01", vo=0.2, ext=False, sfx=[(0.3, GHOST, 0.3, 1.5)])
+S("D", 20.0, 8.2, st="Chan nan", line="O02", vo=0.2, ext=False, sfx=[(0, STEP, 0.5, 2.0)])
+S("D", 28.2, 3.5, z=(1.0, 1.25), st="Cuoi lon", line="B03", vo=0.2, sfx=[(0, DING, 0.4, 1.0)])
+S("D", 32.0, 7.0, z=(1.0, 1.0), st="Chan nan", line="B04", vo=0.4, sfx=[(0, POP, 0.5, 0.4), (2.2, f"{MEME}/sfx/ding.mp3", 0.4, 0.8)])
+SH[-1]["ring"] = (2.2, 4.8)
+S("D", 37.0, 0.1, spd=0.04, fx="freeze", z=(1.0, 1.0), st="Hoai nghi", line="N01", vo=0.2, game=0)
+SH[-1]["ring"] = (0, 99)
+S("D", 44.0, 10.0, spd=1.5, st="Khich le", meme=("cat_pop", 1.5, 3.4, "R"), sfx=[(0, WH, 0.4, 0.8), (1.5, f"{MI}/dance-1-male-intro-yeah-boi.mp3", 1.0, 1.6), (2.4, f"{MI}/disco-sheep-conga.mp3", 0.7, 2.6)])
+S("D", 58.0, 8.0, spd=1.4, st="Ngac nhien", sfx=[(1.0, f"{MI}/samsung-tv-turn-on-sound.mp3", 0.6, 2.0)])
+S("D", 70.0, 3.0, fx="rgb", st="Hoai nghi", sfx=[(0, f"{MI}/glitch-sound-scary-mp3.mp3", 0.4, 1.0)])
+S("D", 79.5, 4.5, z=(1.0, 1.2), st="Men mo", line="B06", vo=2.2, mood="VUI", sfx=[(0, DING, 0.4, 1.0)], meme=('cat_clapping', 2.4, 1.2, 'R'))
+S("D", 84.0, 5.0, st="Cuoi guong", line="B07", vo=3.2, meme=('dog_judging', 3.4, 1.3, 'R'))
+S("D", 89.0, 6.0, st="Khich le", sfx=[(0.5, POP, 0.4, 0.4)])
+S("D", 100.0, 8.0, z=(1.0, 1.15), st="Khich le", line="B08", vo=7.0, txt=("COMMENT!", 8.0, 2.0))
+
+# --- TH1 luot tap ---
+BR()
+S("D", 108.0, 8.0, st="Cuoi lon", line="B09", vo=4.2, mood="NGO", sfx=[(1.2, DING, 0.35, 0.8), (5.0, DING, 0.35, 0.8)], meme=('cat_mr_fresh', 5.5, 1.3, 'R'))
+S("D", 116.0, 10.0, st="Kho tin", sh=4, line="B10", vo=5.8, meme=("huh_cat", 4.5, 1.2, "R"), sfx=[(4.3, BUZ, 0.6, 1.0), (4.4, f"{MEME}/sfx/huh.mp3", 0.6, 1.0)])
+S("D", 126.0, 5.0, st="Cuoi guong", sfx=[(0, WH, 0.3, 0.8)])
+# --- TH2 dong ho + bay ---
+S("D", 136.0, 6.0, z=(1.0, 1.25), st="Hot hoang", line="B11", vo=4.0, mood="CANG", sfx=[(3.6, TICK, 0.5, 2.5)], meme=('animal_startled_hamster', 4.0, 1.1, 'R'))
+S("D", 142.0, 6.0, st="Lo lang", sfx=[(2.0, BUZ, 0.4, 0.8)])
+S("D", 154.0, 14.0, st="Khich le", line="B13", vo=1.5, mood="NGO", sfx=[(0.3, POP, 0.4, 0.4), (12, DING, 0.3, 0.8)], meme=('maxwell_cat', 3.5, 1.4, 'R'))
+# --- TH3 tranh cau vong ---
+S("D", 192.0, 8.0, st="Cuoi lon", line="B14", vo=4.6, sfx=[(4.6, RUN, 0.5, 2.5)])
+S("D", 200.0, 7.0, spd=1.5, z=(1.0, 1.05), st="Cuoi lon", sfx=[(0, FW, 0.4, 0.8)])
+S("D", 207.0, 5.0, z=(1.0, 1.25), st="Khich le", line="B15", vo=1.0, sfx=[(0.9, DING, 0.5, 1.0)], meme=('cat_drum_swag', 1.2, 1.4, 'R'))
+S("D", 212.0, 16.0, spd=1.25, st="Cuoi guong", line="B16", vo=8.0, txt=("LIKE!", 8.2, 2.5), sfx=[(8.2, POP, 0.6, 0.4)])
+S("D", 228.0, 6.0, spd=1.5, st="Men mo", sfx=[(0, WH, 0.3, 0.8), (12, DING, 0.3, 0.8)])
+# --- TWIST 1 Ruby xam ---
+BR()
+S("D", 300.0, 3.5, st="Lo lang", sfx=[(0.5, SW, 0.8, 0.3)], mood="SO")
+ST("D", 303.6)
+S("D", 303.8, 8.0, z=(1.05, 1.4), sh=6, st="So hai", fx="rgb", gr=True, line="B19", vo=7.2, sfx=[(0.1, BASS, 0.7, 1.5), (1.0, GHOST, 0.4, 2.0)], meme=('animal_shocked_gorilla', 7.4, 1.1, 'R'))
+S("D", 312.0, 4.0, st="Met nhoc", line="B20", vo=0.4, meme=('dog_listening_confused', 0.8, 1.3, 'R'))
+S("D", 320.0, 22.0, st="Khich le", line="B21", vo=3.0, txt=("COMMENT!", 3.2, 2.5), mood="NGO")
+S("D", 342.0, 6.0, spd=1.6, st="Hoai nghi", sfx=[(0, WH, 0.3, 0.8)])
+# --- TH4 tranh tu lanh ---
+BR()
+S("D", 376.0, 6.0, z=(1.0, 1.2), st="Hoai nghi", line="B22", vo=3.6, mood="SO")
+S("D", 386.0, 10.0, st="Lo lang", gr=True, line="B23", vo=2.0, sfx=[(0, STEP, 0.5, 3.0), (5, HB, 0.5, 3.0)])
+ST("D", 396.0)
+S("A", 225.2, 0.6, spd=0.3, z=(1.0, 1.25), sh=5, st="So hai", fx="slowblur", gr=True, crop=(40, 440, 640, 360), line="B24", vo=0.3, sfx=[(0, BOOM, 0.6, 1.3)], game=0)
+ST("A", 226.0)
+S("D", 407.0, 5.0, z=(1.0, 1.4), st="Ngac nhien", gr=True, line="B25", vo=1.4, sfx=[(0.6, f"{MI}/sudden-suspense-sound-effect.mp3", 0.6, 1.3)], meme=('animal_screaming_goat', 1.4, 1.1, 'R'))
+S("D", 412.0, 8.0, st="Kho tin", line="B26", vo=4.2)
+S("D", 420.0, 13.2, spd=1.2, st="Lo lang", gr=True, sfx=[(0, STEP, 0.4, 2.5)])
+ST("D", 433.0)
+S("D", 433.2, 2.0, z=(1.05, 1.35), sh=10, st="Hot hoang", fx="rgb", gr=True, line="B27", vo=0.2, meme=("cat_screaming", 0.1, 1.1, "R"), sfx=[(0, f"{MI}/sudden-shocking-suspense.mp3", 0.7, 1.7)])
+S("D", 436.0, 8.0, st="Lo lang", line="B28", vo=2.0, sfx=[(0, f"{MI}/12-tv-switch-off.mp3", 0.6, 1.0)])
+S("D", 444.0, 12.0, st="Cuoi lon", line="B31", vo=1.0, txt=("SUBSCRIBE!", 1.2, 3.0), mood="VUI", sfx=[(1.2, POP, 0.6, 0.4)])
+S("D", 520.0, 12.0, spd=1.8, st="Khich le", mood="NGO", sfx=[(0, WH, 0.3, 0.8)])
+# --- TWIST 2 mat dien, me goi, quai ---
+BR()
+S("D", 564.0, 6.5, st="Ngac nhien", line="B32", vo=0.6, mood="SO")
+ST("D", 570.4)
+S("D", 570.6, 9.0, z=(1.0, 1.15), st="Cang thang", gr=True, line="B33", vo=0.8, sfx=[(0, SW, 0.9, 0.3), (0.05, f"{MI}/generator-power-down.mp3", 0.7, 1.6)])
+S("D", 582.0, 12.0, z=(1.0, 1.2), st="Lo lang", gr=True, line="B34", vo=2.0, sfx=[(0, HB, 0.6, 4.0)])
+ST("D", 603.2)
+S("D", 603.4, 4.8, z=(1.0, 1.25), st="Hoai nghi", gr=True, sfx=[(0, GHOST, 0.4, 2.0)])
+S("D", 603.4, 0.1, spd=0.04, fx="freeze", crop=(480, 140, 960, 540), st="So hai", gr=True, line="B35", vo=0.2, game=0, meme=('cat_banana_screaming', 0.8, 1.3, 'R'))
+ST("D", 608.4)
+S("D", 608.6, 1.3, spd=0.85, z=(1.05, 1.4), sh=12, st="Chong mat", fx="flash", gr=True, line="B36", vo=0.2, sfx=[(0, f"{MEME}/sfx/sfx_horror_sting.mp3", 0.6, 1.5)])
+ST("C", 348.0, 0.25)
+S("C", 348.35, 1.45, spd=0.63, z=(1.0, 1.35), sh=14, st="Hot hoang", fx="flash", gr=True, ext=False, sfx=[(0, BOOM, 0.8, 1.3), (0.05, BASS, 0.7, 1.5)], game=0)
+S("D", 616.0, 6.0, st="So hai", line="B37", vo=0.3, meme=("dog_scared", 0.2, 1.3, "R"))
+S("D", 622.0, 8.5, spd=1.8, st="Met nhoc", mood="CANG", sfx=[(0, WH, 0.3, 0.8)])
+# --- TH5 tron gam ban (meme meo om tao) ---
+BR()
+S("D", 660.0, 6.5, st="Hot hoang", line="B39", vo=2.4, meme=("cat_apple_running", 2.4, 2.0, "R"), sfx=[(2.4, RUN, 0.5, 2.0)])
+S("D", 670.0, 9.0, z=(1.0, 1.1), st="Lo lang", gr=True, line="B40", vo=1.0, sfx=[(0, HB, 0.6, 4.0)])
+S("D", 684.3, 6.0, spd=0.8, z=(1.0, 1.2), sh=4, st="So hai", gr=True, line="B41", vo=1.2, sfx=[(0, STEP, 0.6, 3.0)])
+S("C", 443.0, 3.0, spd=0.8, z=(1.0, 1.3), st="So hai", gr=True, sfx=[(0.2, f"{MI}/dramatic-impact-2.mp3", 0.6, 1.2)])
+S("D", 708.0, 8.0, st="Cuoi guong", line="B42", vo=1.0, meme=("cat_apple_running", 3.0, 1.6, "R"), mood="VUI", sfx=[(3.0, RUN, 0.4, 1.6)])
+S("D", 728.0, 10.0, st="Kho tin", line="B43", vo=8.2, sfx=[(8.2, f"{MEME}/sfx/huh.mp3", 0.5, 1.0)], meme=('huh_cat', 8.6, 1.1, 'R'))
+# --- TH6 strike (clip C) ---
+BR()
+S("C", 541.0, 5.5, st="Cuoi lon", line="B44", vo=1.8, mood="CANG")
+S("C", 546.5, 3.0, z=(1.0, 1.25), sh=6, st="Kho tin", line="B45", vo=0.9, txt=("STRIKE 1", 0.4, 2.5), sfx=[(0.2, BUZ, 0.7, 1.0), (0.25, f"{MI}/cinematic-thud.mp3", 0.5, 1.2)])
+S("C", 560.45, 2.25, z=(1.05, 1.3), sh=6, st="Kho tin", meme=("shocked_cat", 0.7, 1.0, "C"), sfx=[(0.8, f"{MEME}/sfx/sfx_what.mp3", 0.6, 1.0)])
+S("C", 564.0, 7.0, st="Lo lang", line="B46", vo=2.2, meme=('cat_shadowboxing', 3.6, 1.4, 'R'))
+S("C", 571.0, 7.0, spd=1.8, st="Khich le", sfx=[(0, WH, 0.3, 0.8)])
+S("C", 618.0, 6.5, st="Cuoi lon", line="B47", vo=2.0, sfx=[(4.0, RUN, 0.5, 2.0)], meme=('cat_banana_running', 4.0, 1.6, 'R'))
+ST("C", 625.3, 0.2)
+S("C", 625.5, 3.0, z=(1.0, 1.3), sh=8, st="Hot hoang", gr=True, line="B48", vo=0.5, meme=("crying_cat", 1.8, 1.2, "R"), txt=("STRIKE 2", 0.2, 2.5), sfx=[(0.1, BUZ, 0.7, 1.0), (0.15, f"{MEME}/sfx/vine_boom.mp3", 0.6, 1.2)])
+S("C", 629.0, 6.0, st="Lo lang", sfx=[(0, HB, 0.4, 3.0)])
+S("C", 640.0, 14.0, spd=1.2, st="Hoai nghi", line="B50", vo=3.0, txt=("COMMENT!", 3.2, 2.5), meme=('animal_confused_monkey', 3.4, 1.4, 'R'))
+S("C", 663.0, 5.0, st="Cuoi lon", line="B51", vo=1.0, meme=("happy_happy_cat", 1.0, 1.6, "R"), mood="HA", sfx=[(0.8, f"{MEME}/sfx/correct.mp3", 0.6, 1.2), (1.2, f"{MEME}/sfx/sfx_crowd_cheer.mp3", 0.4, 2.0)])
+S("C", 668.0, 8.0, spd=1.6, st="Men mo", sfx=[(0, WH, 0.3, 0.8)])
+# --- TH7 4 cay nen ---
+BR()
+S("C", 692.0, 14.0, st="So hai", line="B52", vo=10.5, mood="CANG", sfx=[(0, DING, 0.3, 0.8)])
+S("C", 706.0, 7.0, spd=1.4, st="Cuoi lon", line="B53a", vo=0.3, ext=False, sfx=[(0, RUN, 0.4, 2.0)])
+S("C", 724.0, 8.0, spd=1.8, st="Cuoi lon")
+S("C", 744.0, 12.0, spd=1.8, st="Khich le", sfx=[(0, FW, 0.3, 0.8)])
+S("C", 764.0, 4.0, z=(1.0, 1.2), st="Cuoi lon", line="B54", vo=0.4, mood="VUI", sfx=[(0, f"{MEME}/sfx/sfx_sparkle.mp3", 0.5, 1.2)], meme=('cat_dancing_jp', 0.4, 1.6, 'R'))
+# --- TWIST 3 bi nhot trong TV ---
+BR()
+S("C", 768.0, 4.5, z=(1.0, 1.35), st="Hoai nghi", gr=True, line="B55", vo=0.5, mood="SO", sfx=[(0, BASS, 0.5, 1.5)])
+ST("C", 772.8, 0.4)
+S("C", 773.2, 4.0, z=(1.0, 1.15), st="Hot hoang", gr=True, line="B56", vo=0.4, sfx=[(0, f"{MI}/faint-pc-power-down-sound.mp3", 0.6, 1.5)], meme=('sad_hamster', 0.6, 1.3, 'R'))
+S("C", 777.2, 5.0, z=(1.0, 1.2), st="Lo lang", gr=True, line="B57", vo=0.6, sfx=[(0.3, GHOST, 0.5, 2.0)])
+S("C", 782.5, 7.5, z=(1.0, 1.25), sh=4, st="So hai", gr=True, line="B58", vo=4.3, sfx=[(4.2, BOOM, 0.7, 1.3)], meme=('cat_yelling', 4.4, 1.2, 'R'))
+S("C", 790.0, 10.0, spd=1.2, z=(1.0, 1.15), st="Lo lang", gr=True, line="B59", vo=1.0, sfx=[(0, HB, 0.5, 4.0)])
+ST("C", 804.7, 0.3)
+S("C", 805.4, 0.1, spd=0.04, fx="freeze", st="Buon", gr=True, line="B60", vo=0.3, game=0, sfx=[(0, f"{MEME}/sfx/sfx_suspense_sting.mp3", 0.5, 1.5)], meme=('dog_sad_black', 0.6, 1.6, 'R'))
+# --- 4. KET ---
+BR()
+S("C", 808.0, 3.0, st="Kho tin", line="B61", vo=0.3, meme=("side_eye_cat", 1.2, 1.4, "R"), sfx=[(0, f"{MEME}/sfx/dun_dun_dunn.mp3", 0.5, 2.0)])
+S("C", 805.6, 0.1, spd=0.04, fx="freeze", z=(1.0, 1.15), st="Khich le", gr=True, line="B62", vo=0.2, game=0, txt=("PART 2?", 0.3, 4.0), meme=('oiia_cat', 1.0, 1.8, 'R'))
+S("C", 805.6, 0.1, spd=0.04, fx="freeze", z=(1.15, 1.3), st="Cuoi guong", gr=True, line="B63", vo=0.2, game=0, txt=("SUBSCRIBE!", 0.3, 3.0))
+# man hinh ket (end screen ~8s): khong thoai, chu PART 2? + SUBSCRIBE, meme, nhac dang len
+S("C", 805.6, 0.1, spd=0.04, fx="freeze", z=(1.3, 1.45), st="Cuoi guong", gr=True, game=0, txt=("PART 2?", 0.2, 7.5),
+  meme=("cat_vibing", 3.0, 3.5, "R"), sfx=[(0, f"{MEME}/sfx/sfx_suspense_sting.mp3", 0.5, 2.0), (3.0, POP, 0.5, 0.4)])
+SH[-1]["fd"] = 6.0
+ST("C", 805.6, 0.5)
+
+# --- lien mach (Quan 2026-12-08): canh noi khong tua qua 1.25x (giu nguyen thoi luong), bo vach TV o chuong thuong, chi giu o 3 twist + ket ---
+for _s in SH:
+    if _s["fx"] == "" and _s["spd"] > 1.3 and _s["line"] is None:
+        _D = _s["ln"] / _s["spd"]; _s["spd"] = 1.25; _s["ln"] = round(_D * 1.25, 3)
+_keep_bars = 0
+_SH2 = []
+for _k, _s in enumerate(SH):
+    if _s["fx"] == "bars":
+        _nxt = SH[_k + 1] if _k + 1 < len(SH) else None
+        # giu vach TV truoc Twist 1 (Ruby xam), Twist 2 (mat dien), Twist 3 (TV) va ket
+        if _nxt and (_nxt["ss"] in (300.0, 564.0, 768.0, 808.0)): _SH2.append(_s)
+        continue
+    _SH2.append(_s)
+SH[:] = _SH2
+# --- thoai them cho khuc dau (Quan 2026-12-08: thoai day, tuong tac lien tuc) ---
+for _id, _ss, _vo, _txt in json.load(open(f"{VDIR}/new_dau.json")):
+    _i = next(k for k, x in enumerate(SH) if x["src"] == "D" and abs(x["ss"] - _ss) < 0.01 and x["fx"] in ("", "rgb"))
+    if SH[_i]["line"] is None: SH[_i].update(line=_id, vo=_vo, ext=False)
+    else: SH[_i].setdefault("extra", []).append((_id, _vo))
+# --- cau dan truyen (Quan 2026-12-08: noi thanh mot story) ---
+for _id, _src, _ss, _vo, _txt in json.load(open(f"{VDIR}/new_story.json")):
+    _i = next(k for k, x in enumerate(SH) if x["src"] == _src and abs(x["ss"] - _ss) < 0.01 and x["fx"] in ("", "rgb"))
+    if SH[_i]["line"] is None: SH[_i].update(line=_id, vo=_vo, ext=False)
+    else: SH[_i].setdefault("extra", []).append((_id, _vo))
+# --------- tinh thoi luong ---------
+def plan():
+    t, vo, warn = 0.0, [], []
+    for i, s in enumerate(SH):
+        D = s["ln"] / s["spd"]
+        if s["fx"] == "freeze": D = s.get("fd", 2.0)
+        if s["line"]:
+            f, tmp = voice_file(s["line"]); vd = dur(f)
+            need = s["vo"] + vd + 0.3
+            if s["ext"] and need > D:
+                if s["fx"] == "freeze": D = need
+                else: s["ln"] = need * s["spd"]; D = need
+            vo.append(dict(id=s["line"], f=f, tmp=tmp, at=t + s["vo"], d=vd))
+            s["tmp"] = tmp
+        for _id, _vo in s.get("extra", []):
+            f, tmp = voice_file(_id); vo.append(dict(id=_id, f=f, tmp=tmp, at=t + _vo, d=dur(f)))
+        s["D"] = D; s["t"] = t; t += D
+    vo.sort(key=lambda x: x["at"])
+    for a, b in zip(vo, vo[1:]):
+        if b["at"] < a["at"] + a["d"] + 0.05:
+            warn.append(f"{b['id']} de len {a['id']} {a['at'] + a['d'] - b['at']:.2f}s -> lui")
+            b["at"] = a["at"] + a["d"] + 0.1
+    return t, vo, warn
+
+def grain_chain():
+    return ["noise=alls=20:allf=t+u", "vignette=PI/3.4", "eq=brightness='-0.02+0.02*sin(t*37)':eval=frame"]
+
+SEG_CODE_VER = 2
+def seg_render(i, s):
+    import hashlib
+    key = {k: v for k, v in s.items() if k not in ("t", "sfx", "meme", "txt", "line", "vo", "ext", "mood", "st", "note", "tmp", "extra", "ring")}
+    h = hashlib.md5((repr(sorted(key.items())) + str(SEG_CODE_VER)).encode()).hexdigest()[:12]
+    out_v, out_a = f"{TMP}/seg_{h}.mp4", f"{TMP}/seg_{h}.wav"
+    if os.path.exists(out_v) and os.path.exists(out_a): return out_v, out_a
+    D = s["D"]; z0, z1 = s["z"]; sh = s["sh"]; fx = s["fx"]
+    if fx == "bars":  # vach mau TV nhu hook mau
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"smptehdbars=s=1920x1080:r={FPS}:d={D:.3f}",
+             "-vf", "noise=alls=45:allf=t+u,rgbashift=rh=-18:bh=18:gv=6,drawbox=x=0:y='mod(t*3000,1080)':w=1920:h=90:color=white@0.35:t=fill,format=yuv420p",
+             "-t", f"{D:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), out_v])
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{D:.3f}", "-c:a", "pcm_s16le", out_a])
+        return out_v, out_a
+    pre = []
+    if s["crop"]:
+        cx, cy, cw, ch = s["crop"]; pre.append(f"crop={cw}:{ch}:{cx}:{cy}")
+    pre.append("scale=1920:1080")
+    if fx == "freeze":
+        chain = pre + ["loop=loop=-1:size=1:start=0", f"fps={FPS}"]
+    else:
+        chain = pre + [f"setpts=(PTS-STARTPTS)/{s['spd']}", f"fps={FPS}"]
+    if fx == "slowblur": chain.append("tmix=frames=3")
+    zon = f"({z0}+({z1}-{z0})*min(on/{FPS}/{D:.3f},1))"
+    sx = f"+{sh}*sin(on/{FPS}*53)*sin(on/{FPS}*7+1)" if sh else ""
+    sy = f"+{sh}*cos(on/{FPS}*47)*sin(on/{FPS}*5+2)" if sh else ""
+    if not (z0 == z1 == 1.0 and not sh):
+        chain.append(f"zoompan=z='{zon}':x='iw/2-iw/zoom/2{sx}':y='ih/2-ih/zoom/2{sy}':d=1:s=1920x1080:fps={FPS}")
+    if fx == "static":
+        chain += ["eq=saturation=0.25:brightness=0.04", "noise=alls=95:allf=t+u",
+                  "geq=lum='lum(X,Y)*(0.68+0.32*mod(Y\\,4)/3)':cb='cb(X,Y)':cr='cr(X,Y)'",
+                  "rgbashift=rh=-14:bh=14", "drawbox=x=0:y='mod(t*2600,1080)':w=1920:h=70:color=white@0.28:t=fill"]
+    if fx == "rgb": chain.append("rgbashift=rh=-8:bh=8")
+    if fx == "flash": chain.append("eq=brightness='0.6*max(0,1-t/0.12)':eval=frame")
+    if s["gr"]: chain += grain_chain()
+    chain.append("format=yuv420p")
+    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{s['ss']:.3f}", "-t", f"{(s['ln'] if fx != 'freeze' else 0.2) + 0.3:.3f}", "-i", SRC[s["src"]],
+         "-vf", ",".join(chain), "-an", "-t", f"{D:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), out_v])
+    # tieng game
+    if s["game"] > 0 and fx not in ("freeze", "static"):
+        spd, at = s["spd"], []
+        r = spd
+        while r > 2.0: at.append("atempo=2.0"); r /= 2.0
+        while r < 0.5: at.append("atempo=0.5"); r /= 0.5
+        at.append(f"atempo={r:.4f}")
+        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{s['ss']:.3f}", "-t", f"{s['ln'] + 0.3:.3f}", "-i", SRC[s["src"]], "-vn",
+             "-af", ",".join(at + [f"volume={s['game']}", "afade=t=in:d=0.03", f"apad", f"atrim=0:{D:.3f}", f"afade=t=out:st={max(D - 0.05, 0):.3f}:d=0.05"]),
+             "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", out_a])
+    else:
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{D:.3f}", "-c:a", "pcm_s16le", out_a])
+    return out_v, out_a
+
+def textpng(text):
+    p = f"{TXT}/{re.sub(r'[^A-Za-z0-9]+', '_', text).strip('_').lower()}.png"
+    if not os.path.exists(p):
+        run(["swift", f"{W}/scripts/textpng.swift", text, p, "120"])
+    return p
+
+def mix_track(items, out, total):   # items: (file, at, vol, maxlen)
+    # chia nho de tranh qua nhieu input 1 lan
+    parts = []
+    for k in range(0, len(items), 40):
+        chunk = items[k:k + 40]; inputs, fc = [], []
+        for j, (f, at, vol, mx) in enumerate(chunk):
+            inputs += ["-i", f]
+            tr = f"atrim=0:{mx},afade=t=out:st={max(mx - 0.12, 0):.2f}:d=0.12," if mx else ""
+            fc.append(f"[{j}:a]aresample=48000,aformat=channel_layouts=stereo,{tr}adelay={int(at * 1000)}:all=1,volume={vol:.2f}[a{j}]")
+        fc.append("".join(f"[a{j}]" for j in range(len(chunk))) + f"amix=inputs={len(chunk)}:normalize=0,apad,atrim=0:{total:.3f}[o]")
+        p = f"{out}.{k}.wav"
+        open(f"{TMP}/fc_mix.txt", "w").write(";\n".join(fc))
+        run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex_script", f"{TMP}/fc_mix.txt", "-map", "[o]", "-c:a", "pcm_s16le", p])
+        parts.append(p)
+    if len(parts) == 1: os.replace(parts[0], out); return
+    inputs = sum((["-i", p] for p in parts), [])
+    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", "".join(f"[{j}:a]" for j in range(len(parts))) + f"amix=inputs={len(parts)}:normalize=0[o]",
+         "-map", "[o]", "-c:a", "pcm_s16le", out])
+
+MOOD_FILES = {  # Quan bo file Epidemic vao Ruby_work/music/body_<mood>*.mp3 la tu dung; chua co thi dung NHAC TAM
+    "SO": "body_so", "CANG": "body_cang", "VUI": "body_vui", "NGO": "body_ngo", "HA": "body_ha"}
+TEMP_MUSIC = {"SO": (f"{W}/music/hook_they_walk_among_us.mp3", 0), "CANG": (f"{W}/music/hook_they_walk_among_us.mp3", 88),
+              "VUI": (f"{MEME}/music_test/TEST_preview_The_Unknown.mp3", 20), "NGO": (f"{MEME}/music_test/TEST_preview_The_Unknown.mp3", 60),
+              "HA": (f"{MEME}/music_test/TEST_preview_The_Unknown.mp3", 100)}
+
+def music_track(total, out):
+    marks = [(s["t"], s["mood"]) for s in SH if s["mood"]]
+    used_temp, items = [], []
+    for k, (t0, m) in enumerate(marks):
+        t1 = marks[k + 1][0] if k + 1 < len(marks) else total
+        cand = sorted(glob.glob(f"{W}/music/{MOOD_FILES[m]}*"))
+        f, off = (cand[0], 0) if cand else TEMP_MUSIC[m]
+        if not cand: used_temp.append(m)
+        fd = dur(f); L = t1 - t0
+        # lap lai bai neu doan dai hon bai
+        pos, cur = off % fd, t0
+        while cur < t1 - 0.05:
+            seg = min(fd - pos, t1 - cur)
+            items.append((f, pos, cur, seg)); cur += seg; pos = 0
+    inputs, fc = [], []
+    for j, (f, pos, at, seg) in enumerate(items):
+        inputs += ["-ss", f"{pos:.3f}", "-t", f"{seg:.3f}", "-i", f]
+        fc.append(f"[{j}:a]aresample=48000,aformat=channel_layouts=stereo,loudnorm=I=-20:TP=-3,afade=t=in:d=0.6,afade=t=out:st={max(seg - 0.6, 0):.3f}:d=0.6,adelay={int(at * 1000)}:all=1[m{j}]")
+    fc.append("".join(f"[m{j}]" for j in range(len(items))) + f"amix=inputs={len(items)}:normalize=0,apad,atrim=0:{total:.3f}[o]")
+    open(f"{TMP}/fc_mus.txt", "w").write(";\n".join(fc))
+    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex_script", f"{TMP}/fc_mus.txt", "-map", "[o]", "-c:a", "pcm_s16le", out])
+    return sorted(set(used_temp))
+
+def prep_voice():
+    # take Studio da chon (~/Downloads/body_v4_Bxx.mp3) -> voice/body_v4/raw -> cat lang 2 dau + atempo 1.1 + loudnorm -> Bxx.wav
+    os.makedirs(f"{VDIR}/raw", exist_ok=True)
+    for f in glob.glob(f"{DL}/body_v4_*.mp3"):
+        os.replace(f, f"{VDIR}/raw/{os.path.basename(f)}")
+    for f in sorted(glob.glob(f"{VDIR}/raw/body_v4_*.mp3")):
+        lid = os.path.basename(f)[8:11]; out = f"{VDIR}/{lid}.wav"
+        if os.path.exists(out): continue
+        run(["ffmpeg", "-v", "error", "-y", "-i", f, "-af",
+             "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.08,areverse,"
+             "atempo=1.1,loudnorm=I=-16:TP=-1.5", "-ar", "48000", "-ac", "1", out])
+
+def main():
+    t0 = time.time()
+    prep_voice()
+    total, vo, warn = plan()
+    print(f"tong {total:.1f}s = {int(total // 60)}:{total % 60:04.1f} · {len(SH)} canh · {len(vo)} cau voice · giong tam {sum(v['tmp'] for v in vo)}")
+    for w in warn: print("WARN", w)
+    if DRY: return
+    if "--segs" in sys.argv:   # chi dung truoc cac canh da co voice that (chay song song luc dang tai voice)
+        todo = [i for i, s in enumerate(SH) if not s.get("tmp")]
+        for n, i in enumerate(todo):
+            seg_render(i, SH[i])
+            if n % 10 == 0: print(f"segs {n}/{len(todo)} {time.time() - t0:.0f}s", flush=True)
+        print("segs xong", len(todo)); return
+    # 1) canh (co cache)
+    vs, as_ = [], []
+    for i, s in enumerate(SH):
+        v, a = seg_render(i, s); vs.append(v); as_.append(a)
+        if i % 10 == 0: print(f"canh {i}/{len(SH)} {time.time() - t0:.0f}s", flush=True)
+    open(f"{TMP}/lv.txt", "w").write("".join(f"file '{v}'\n" for v in vs))
+    open(f"{TMP}/la.txt", "w").write("".join(f"file '{a}'\n" for a in as_))
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{TMP}/lv.txt", "-c", "copy", f"{TMP}/base.mp4"])
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{TMP}/la.txt", "-c", "copy", f"{TMP}/game.wav"])
+    total = dur(f"{TMP}/base.mp4")
+    # 2) tieng: voice, sfx, nhac, game (tach rieng, khong chung lenh voi hinh)
+    mix_track([(v["f"], v["at"], 1.5, 0) for v in vo], f"{TMP}/voice.wav", total)
+    sfx = []
+    for i, s in enumerate(SH):
+        if i and s["fx"] not in ("static", "bars") and SH[i - 1]["fx"] not in ("static", "bars"):
+            sfx.append((f"{MI}/transition-whoosh.mp3", s["t"], 0.22, 0.6))   # whoosh moi cu cat
+        for (off, f, vol, mx) in s["sfx"]:
+            sfx.append((f, s["t"] + off, vol * 0.8, mx))
+        if s["meme"]:
+            sfx.append((f"{MEME}/sfx/sfx_pop.mp3", s["t"] + s["meme"][1], 0.5, 0.4))
+            _mf = f"{MEME}/clip/{s['meme'][0]}.webm"
+            if subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", _mf], capture_output=True, text=True).stdout.strip():
+                sfx.append((_mf, s["t"] + s["meme"][1], 0.9, s["meme"][2]))   # tieng goc cua meme
+        if s["txt"]:
+            sfx.append((f"{MEME}/sfx/sfx_pop.mp3", s["t"] + s["txt"][1], 0.45, 0.4))
+    mix_track(sfx, f"{TMP}/sfx.wav", total)
+    temp = music_track(total, f"{TMP}/music.wav")
+    vstr = "+".join(f"between(t,{v['at'] - 0.1:.2f},{v['at'] + v['d'] + 0.1:.2f})" for v in vo)
+    open(f"{TMP}/fc_a.txt", "w").write(";\n".join([
+        f"[0:a]volume='if({vstr},0.25,0.75)':eval=frame[game]",
+        f"[3:a]volume='if({vstr},0.42,0.68)':eval=frame[mus]",
+        f"[1:a][2:a][game][mus]amix=inputs=4:normalize=0,alimiter=limit=0.89:level=false,atrim=0:{total:.3f}[aout]"]))
+    run(["ffmpeg", "-v", "error", "-y", "-i", f"{TMP}/game.wav", "-i", f"{TMP}/voice.wav", "-i", f"{TMP}/sfx.wav", "-i", f"{TMP}/music.wav",
+         "-filter_complex_script", f"{TMP}/fc_a.txt", "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", f"{TMP}/audio.m4a"])
+    # 3) hinh buoc 1: sticker Masha BU ~65% khung ben trai tran mep, nhun + troi len khi doi bieu cam; chu keyword
+    inputs = ["-i", f"{TMP}/base.mp4"]; fc = []; last = "[0:v]"; idx = 1
+    byst = {}
+    for s in SH:
+        if s["st"]: byst.setdefault(s["st"], []).append(s)
+    for name, ss in byst.items():
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", f"{MASHA}/Masha_{name}.png"]
+        en = "+".join(f"between(t,{s['t']:.3f},{s['t'] + s['D']:.3f})" for s in ss)
+        shk = "+".join(f"between(t,{s['t']:.3f},{s['t'] + s['D']:.3f})" for s in ss if s["sh"])
+        pop = "+".join(f"160*max(0,1-(t-{s['t']:.3f})/0.18)*between(t,{s['t']:.3f},{s['t'] + 0.2:.3f})" for s in ss)
+        x = f"-60+if({shk},10*sin(t*61),8*sin(t*3))" if shk else "-60+8*sin(t*3)"
+        y = f"H-h+80+if({shk},10*cos(t*57),14*sin(t*6))+{pop}" if shk else f"H-h+80+14*sin(t*6)+{pop}"
+        fc.append(f"[{idx}:v]scale=-1:700,format=rgba[st{idx}]")
+        fc.append(f"{last}[st{idx}]overlay=x='{x}':y='{y}':enable='{en}'[v{idx}]"); last = f"[v{idx}]"; idx += 1
+    for s in SH:
+        if s["txt"]:
+            tx, off, td = s["txt"]; at = s["t"] + off
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", textpng(tx)]
+            fc.append(f"{last}[{idx}:v]overlay=x='W-w-70':y='60+40*max(0,1-(t-{at:.3f})/0.15)':enable='between(t,{at:.3f},{at + td:.3f})'[v{idx}]"); last = f"[v{idx}]"; idx += 1
+    for s in SH:
+        if s.get("ring"):
+            ro, rd = s["ring"]; a0 = s["t"] + ro; a1 = min(s["t"] + s["D"], a0 + rd)
+            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", f"{TXT}/ring_note.png"]
+            fc.append(f"{last}[{idx}:v]overlay=0:0:enable='between(t,{a0:.3f},{a1:.3f})'[v{idx}]"); last = f"[v{idx}]"; idx += 1
+    fc.append(f"{last}format=yuv420p[vout]")
+    open(f"{TMP}/fc_v.txt", "w").write(";\n".join(fc))
+    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex_script", f"{TMP}/fc_v.txt", "-map", "[vout]", "-t", f"{total:.3f}",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), f"{TMP}/v1.mp4"])
+    # 4) hinh buoc 2: meme dong (to, nhuc nhich): C = giua khung (focus), R = ben phai doi xung Masha; ghep tieng
+    ins, f2, lst, k = ["-i", f"{TMP}/v1.mp4", "-i", f"{TMP}/audio.m4a"], [], "[0:v]", 2
+    for s in SH:
+        if not s["meme"]: continue
+        mf, off, md, pos = s["meme"]; mt = s["t"] + off
+        ins += ["-c:v", "libvpx-vp9", "-itsoffset", f"{mt:.3f}", "-i", f"{MEME}/clip/{mf}.webm"]
+        mh, mx = (860, "(W-w)/2") if pos == "C" else (720, "W-w+50")
+        f2.append(f"[{k}:v]scale=-1:{mh},format=rgba[m{k}]")
+        f2.append(f"{lst}[m{k}]overlay=x='{mx}+12*sin(t*8)':y='H-h+5+14*sin(t*10)':eof_action=pass:enable='between(t,{mt:.3f},{mt + md:.3f})'[w{k}]"); lst = f"[w{k}]"; k += 1
+    f2.append(f"{lst}format=yuv420p[vout]")
+    run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(f2), "-map", "[vout]", "-map", "1:a", "-t", f"{total:.3f}",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(FPS), "-c:a", "copy", "-movflags", "+faststart", OUT])
+    if "--light" in sys.argv:
+        run(["ffmpeg", "-v", "error", "-y", "-i", OUT, "-vf", "scale=-2:540", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "1300k",
+             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", OUT_L])
+    info = dict(total=round(total, 2), render_s=round(time.time() - t0, 1), giong_tam=[v["id"] for v in vo if v["tmp"]],
+                nhac_tam=temp, warn=warn, voice=[(v["id"], round(v["at"], 2)) for v in vo])
+    json.dump(info, open(f"{TMP}/info.json", "w"), indent=1)
+    print(json.dumps({k: info[k] for k in ("total", "render_s", "giong_tam", "nhac_tam", "warn")}, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
