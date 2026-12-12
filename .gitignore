@@ -6,6 +6,7 @@
 !intro/*.mjs
 !intro/*.ps1
 !intro/*.json
+!intro/SCRIPTS_INDEX.md
 !Ruby_work/scripts/*
 !body_v4/*.py
 node_modules/
@@ -22,3 +23,4 @@ video reference/
 *.wav
 *.mp3
 *.zip
+
