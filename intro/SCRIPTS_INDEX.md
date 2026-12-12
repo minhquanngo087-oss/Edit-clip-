@@ -38,14 +38,6 @@ git checkout archive-before-cleanup -- intro/edl_gen_hook.py
 | `edl_gen_open4.py` | Mở đầu v7 (nguồn mới recovered) | `edl_open4.json` |
 | `edl_gen_ruby2.py` | Ruby Says 12 phút bản 2: clip `2026-12-05 01-36-21`, không tua | `edl_ruby2.json` |
 
-### Dự án khác (Luffy vs Kaido)
-
-| File đã xoá | Việc làm | Đầu ra đã xoá kèm |
-|---|---|---|
-| `edl_gen_luffy_10m.py` | Bản 10 phút Luffy vs Kaido → Marco Phoenix, zoom/pan keyframe | `edl_luffy_10m.json` |
-| `edl_gen_luffy_marco.py` | Bản ngắn Luffy vs Kaido → Marco | `edl_luffy_marco.json` |
-| `render_kframe.py` | Render keyframe zoom/pan cho bản 10 phút (đi kèm `edl_gen_luffy_10m.py`) | |
-
 ### Bộ đo lag Minecraft + OBS (tháng 11/2026)
 
 Chạy theo thứ tự: `prep_world.py` → `setcfg.py` → `lagrun.ps1` (dùng `lagtest.ps1`, `gpumem.ps1`, `stacks.ps1`, `fpsgrab.py`) → `lag_analyze.py`. `yt_lagsearch.py` gom cách sửa lag từ phụ đề YouTube.
